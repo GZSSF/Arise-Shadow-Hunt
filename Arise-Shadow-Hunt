@@ -1,0 +1,970 @@
+--[[
+    ╔══════════════════════════════════════════════════════════╗
+    ║                BY THIAEZ - ARISE SHADOW HUNT             ║
+    ║           TARGET: ARISE SHADOW HUNT - XENO SUPPORT       ║
+    ║           STATUS: V2.3 (FINAL EDITION)                   ║
+    ╚══════════════════════════════════════════════════════════╝
+]]
+
+-- ================= SERVICES =================
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
+
+local player = Players.LocalPlayer
+local is_script_active = true
+
+-- ================= TRADUCCIONES =================
+local Translations = {
+    ES = {
+        selectLanguage = "SELECCIONA IDIOMA",
+        spanish = "ESPAÑOL",
+        english = "ENGLISH",
+        title = "By ThiAez",
+        subtitle = "Game: Arise Shadow Hunt",
+        farmControls = "CONTROLES DE FARM",
+        autoFarm = "AUTO FARM",
+        nearFarm = "FARM CERCANO",
+        autoClick = "AUTO CLICK",
+        autoAbilities = "AUTO HABILIDADES",
+        method = "METODO",
+        farmDistance = "DISTANCIA DE FARM",
+        distance = "DISTANCIA",
+        enemySelector = "SELECTOR DE ENEMIGOS",
+        allEnemies = "TODOS LOS ENEMIGOS",
+        updatesEvery = "Se actualiza cada 10s...",
+        upgradesList = "LISTA DE MEJORAS",
+        menuSettings = "AJUSTES DEL MENU",
+        toggleTransparency = "ALTERNAR TRANSPARENCIA",
+        antiAfk = "ANTI-AFK",
+        menuSize = "TAMAÑO DEL MENU",
+        theme = "TEMA",
+        toggleKey = "TECLA DEL MENU",
+        pressAnyKey = "Presiona cualquier tecla...",
+        scriptLoaded = "¡Script cargado correctamente!",
+        on = "ON",
+        off = "OFF"
+    },
+    EN = {
+        selectLanguage = "SELECT LANGUAGE",
+        spanish = "SPANISH",
+        english = "ENGLISH",
+        title = "By ThiAez",
+        subtitle = "Game: Arise Shadow Hunt",
+        farmControls = "FARM CONTROLS",
+        autoFarm = "AUTO FARM",
+        nearFarm = "NEAR FARM",
+        autoClick = "AUTO CLICK",
+        autoAbilities = "AUTO ABILITIES",
+        method = "METHOD",
+        farmDistance = "FARM DISTANCE",
+        distance = "DISTANCE",
+        enemySelector = "ENEMY SELECTOR",
+        allEnemies = "ALL ENEMIGOS",
+        updatesEvery = "Updates every 10s...",
+        upgradesList = "UPGRADES LIST",
+        menuSettings = "MENU SETTINGS",
+        toggleTransparency = "TOGGLE TRANSPARENCY",
+        antiAfk = "ANTI-AFK",
+        menuSize = "MENU SIZE",
+        theme = "THEME",
+        toggleKey = "TOGGLE KEY",
+        pressAnyKey = "Press any key...",
+        scriptLoaded = "Script loaded successfully!",
+        on = "ON",
+        off = "OFF"
+    }
+}
+
+local currentLanguage = "EN"
+local function T(key)
+    return Translations[currentLanguage][key] or key
+end
+
+-- ================= CONFIGURACIÓN =================
+local currentTheme = {
+    Main = Color3.fromRGB(15, 15, 18),
+    Acc = Color3.fromRGB(0, 255, 255),
+    Text = Color3.new(1, 1, 1),
+    Secondary = Color3.fromRGB(30, 30, 35),
+    Danger = Color3.fromRGB(200, 50, 50),
+    Success = Color3.fromRGB(50, 200, 50)
+}
+
+local farming_enabled = false
+local autoclick_enabled = false
+local auto_abilities_enabled = false
+local near_farm_enabled = false
+local farm_distance = 7
+local farm_method = "Above"
+local ui_toggle_key = Enum.KeyCode.RightControl
+local is_minimized = false
+local is_semi_transparent = false
+local menu_size_multiplier = 1.0
+local anti_afk_enabled = false
+local listening_for_key = false
+
+-- Keybinds
+local key_farm = Enum.KeyCode.K
+local key_click = Enum.KeyCode.L
+local key_abilities = Enum.KeyCode.J
+
+-- Rutas
+local EnemyFolder = Workspace:WaitForChild("Enemys")
+
+-- Teleports exactos
+local Teleports = {
+    ["Pet Level UP"] = {
+        Position = CFrame.new(153.25486755371094, 0.771240234375, 5751.2392578125)
+    },
+    ["Pet Fusion"] = {
+        Position = CFrame.new(43.266326904296875, 0.7713623046875, 6121.9658203125)
+    },
+    ["Grade"] = {
+        Position = CFrame.new(149.6376190185547, 38.1885986328125, 6297.5322265625)
+    }
+}
+
+-- ================= SISTEMA DE ENEMIGOS =================
+local selected_enemy_name = nil
+local enemy_buttons = {}
+
+-- ================= INTERFAZ =================
+local pGui = player:WaitForChild("PlayerGui")
+
+if pGui:FindFirstChild("ThiAez_Arise") then
+    pGui.ThiAez_Arise:Destroy()
+end
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "ThiAez_Arise"
+sg.ResetOnSpawn = false
+sg.Parent = pGui
+
+-- ================= SELECTOR DE IDIOMA =================
+local langFrame = Instance.new("Frame")
+langFrame.Size = UDim2.new(0, 320, 0, 200)
+langFrame.Position = UDim2.new(0.5, -160, 0.5, -100)
+langFrame.BackgroundColor3 = currentTheme.Main
+langFrame.BorderSizePixel = 0
+langFrame.Active = true
+langFrame.Parent = sg
+
+local langCorner = Instance.new("UICorner")
+langCorner.CornerRadius = UDim.new(0, 10)
+langCorner.Parent = langFrame
+
+local langStroke = Instance.new("UIStroke")
+langStroke.Color = currentTheme.Acc
+langStroke.Thickness = 2
+langStroke.Parent = langFrame
+
+local langTitle = Instance.new("TextLabel")
+langTitle.Size = UDim2.new(1, 0, 0, 50)
+langTitle.Position = UDim2.new(0, 0, 0, 20)
+langTitle.Text = "SELECT LANGUAGE"
+langTitle.TextColor3 = currentTheme.Acc
+langTitle.Font = Enum.Font.GothamBold
+langTitle.TextSize = 22
+langTitle.BackgroundTransparency = 1
+langTitle.Parent = langFrame
+
+local btnEs = Instance.new("TextButton")
+btnEs.Size = UDim2.new(0.8, 0, 0, 45)
+btnEs.Position = UDim2.new(0.1, 0, 0, 85)
+btnEs.Text = "ESPAÑOL"
+btnEs.BackgroundColor3 = currentTheme.Secondary
+btnEs.TextColor3 = Color3.new(1, 1, 1)
+btnEs.Font = Enum.Font.GothamBold
+btnEs.TextSize = 18
+btnEs.Parent = langFrame
+
+local btnEsC = Instance.new("UICorner")
+btnEsC.CornerRadius = UDim.new(0, 8)
+btnEsC.Parent = btnEs
+
+local btnEn = Instance.new("TextButton")
+btnEn.Size = UDim2.new(0.8, 0, 0, 45)
+btnEn.Position = UDim2.new(0.1, 0, 0, 140)
+btnEn.Text = "ENGLISH"
+btnEn.BackgroundColor3 = currentTheme.Secondary
+btnEn.TextColor3 = Color3.new(1, 1, 1)
+btnEn.Font = Enum.Font.GothamBold
+btnEn.TextSize = 18
+btnEn.Parent = langFrame
+
+local btnEnC = Instance.new("UICorner")
+btnEnC.CornerRadius = UDim.new(0, 8)
+btnEnC.Parent = btnEn
+
+-- ================= MENÚ PRINCIPAL (OCULTO AL INICIO) =================
+local main = Instance.new("Frame")
+main.Name = "MainFrame"
+main.Size = UDim2.new(0, 600, 0, 500)
+main.Position = UDim2.new(0.5, -300, 0.5, -250)
+main.BackgroundColor3 = currentTheme.Main
+main.BorderSizePixel = 0
+main.Active = true
+main.ClipsDescendants = true
+main.Visible = false
+main.Parent = sg
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = main
+
+local neonStroke = Instance.new("UIStroke")
+neonStroke.Color = currentTheme.Acc
+neonStroke.Thickness = 2
+neonStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+neonStroke.Parent = main
+
+-- Título
+local title = Instance.new("TextLabel")
+title.Name = "Title"
+title.Size = UDim2.new(0.6, 0, 0, 35)
+title.Position = UDim2.new(0, 20, 0, 12)
+title.Text = "By ThiAez"
+title.TextColor3 = currentTheme.Acc
+title.Font = Enum.Font.GothamBold
+title.TextSize = 24
+title.BackgroundTransparency = 1
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = main
+
+-- Subtítulo
+local subTitle = Instance.new("TextLabel")
+subTitle.Name = "SubTitle"
+subTitle.Size = UDim2.new(0.6, 0, 0, 22)
+subTitle.Position = UDim2.new(0, 20, 0, 42)
+subTitle.Text = "Game: Arise Shadow Hunt"
+subTitle.TextColor3 = Color3.new(0.7, 0.7, 0.7)
+subTitle.Font = Enum.Font.Gotham
+subTitle.TextSize = 13
+subTitle.BackgroundTransparency = 1
+subTitle.TextXAlignment = Enum.TextXAlignment.Left
+subTitle.Parent = main
+
+-- Botón cerrar
+local closeBtn = Instance.new("TextButton")
+closeBtn.Name = "CloseBtn"
+closeBtn.Size = UDim2.new(0, 35, 0, 35)
+closeBtn.Position = UDim2.new(1, -45, 0, 10)
+closeBtn.Text = "X"
+closeBtn.BackgroundColor3 = currentTheme.Danger
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 16
+closeBtn.Parent = main
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 6)
+closeCorner.Parent = closeBtn
+
+-- Botón minimizar
+local miniBtn = Instance.new("TextButton")
+miniBtn.Name = "MiniBtn"
+miniBtn.Size = UDim2.new(0, 35, 0, 35)
+miniBtn.Position = UDim2.new(1, -90, 0, 10)
+miniBtn.Text = "-"
+miniBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+miniBtn.TextColor3 = Color3.new(1, 1, 1)
+miniBtn.Font = Enum.Font.GothamBold
+miniBtn.TextSize = 18
+miniBtn.Parent = main
+
+local miniCorner = Instance.new("UICorner")
+miniCorner.CornerRadius = UDim.new(0, 6)
+miniCorner.Parent = miniBtn
+
+-- Draggable
+local dragging = false
+local dragStart = nil
+local startPos = nil
+
+main.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(
+            startPos.X.Scale, 
+            startPos.X.Offset + delta.X, 
+            startPos.Y.Scale, 
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+-- Sidebar
+local sidebar = Instance.new("Frame")
+sidebar.Name = "Sidebar"
+sidebar.Size = UDim2.new(0, 140, 1, -80)
+sidebar.Position = UDim2.new(0, 10, 0, 70)
+sidebar.BackgroundTransparency = 1
+sidebar.Parent = main
+
+local sidebarLayout = Instance.new("UIListLayout")
+sidebarLayout.Padding = UDim.new(0, 8)
+sidebarLayout.Parent = sidebar
+
+-- Contenedor
+local container = Instance.new("Frame")
+container.Name = "Container"
+container.Size = UDim2.new(1, -170, 1, -90)
+container.Position = UDim2.new(0, 160, 0, 80)
+container.BackgroundTransparency = 1
+container.Parent = main
+
+-- Páginas
+local pFarm = Instance.new("ScrollingFrame")
+pFarm.Name = "FarmPage"
+pFarm.Size = UDim2.new(1, 0, 1, 0)
+pFarm.BackgroundTransparency = 1
+pFarm.Visible = true
+pFarm.ScrollBarThickness = 4
+pFarm.ScrollBarImageColor3 = currentTheme.Acc
+pFarm.Parent = container
+
+local farmLayout = Instance.new("UIListLayout")
+farmLayout.Padding = UDim.new(0, 10)
+farmLayout.Parent = pFarm
+
+local pTele = Instance.new("ScrollingFrame")
+pTele.Name = "TeleportPage"
+pTele.Size = UDim2.new(1, 0, 1, 0)
+pTele.BackgroundTransparency = 1
+pTele.Visible = false
+pTele.ScrollBarThickness = 4
+pTele.ScrollBarImageColor3 = currentTheme.Acc
+pTele.Parent = container
+
+local teleLayout = Instance.new("UIListLayout")
+teleLayout.Padding = UDim.new(0, 10)
+teleLayout.Parent = pTele
+
+local pConf = Instance.new("ScrollingFrame")
+pConf.Name = "ConfigPage"
+pConf.Size = UDim2.new(1, 0, 1, 0)
+pConf.BackgroundTransparency = 1
+pConf.Visible = false
+pConf.ScrollBarThickness = 4
+pConf.ScrollBarImageColor3 = currentTheme.Acc
+pConf.Parent = container
+
+local confLayout = Instance.new("UIListLayout")
+confLayout.Padding = UDim.new(0, 10)
+confLayout.Parent = pConf
+
+-- ================= FUNCIONES CORE =================
+local function getTarget()
+    local char = player.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return nil end
+    if not EnemyFolder then return nil end
+
+    local validTargets = {}
+    
+    for _, enemy in pairs(EnemyFolder:GetChildren()) do
+        if enemy:IsA("Model") then
+            local eHrp = enemy:FindFirstChild("HumanoidRootPart") or enemy:FindFirstChildWhichIsA("BasePart")
+            local hum = enemy:FindFirstChildOfClass("Humanoid")
+            
+            if eHrp and hum and hum.Health > 0 then
+                if selected_enemy_name then
+                    if enemy.Name == selected_enemy_name then
+                        table.insert(validTargets, {Part = eHrp, Dist = (hrp.Position - eHrp.Position).Magnitude})
+                    end
+                else
+                    table.insert(validTargets, {Part = eHrp, Dist = (hrp.Position - eHrp.Position).Magnitude})
+                end
+            end
+        end
+    end
+
+    if #validTargets == 0 then return nil end
+
+    if near_farm_enabled then
+        table.sort(validTargets, function(a, b) return a.Dist < b.Dist end)
+        return validTargets[1].Part
+    else
+        return validTargets[1].Part
+    end
+end
+
+local function tp(cframe)
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart.CFrame = cframe
+    end
+end
+
+-- ================= UI BUILDER =================
+local function createBtn(parent, text, onClick)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0.95, 0, 0, 50)
+    b.BackgroundColor3 = currentTheme.Secondary
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 16
+    b.Text = text
+    b.AutoButtonColor = true
+    b.Parent = parent
+    
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 8)
+    btnCorner.Parent = b
+    
+    b.MouseEnter:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(45, 45, 50)}):Play()
+    end)
+    
+    b.MouseLeave:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.2), {BackgroundColor3 = currentTheme.Secondary}):Play()
+    end)
+    
+    b.MouseButton1Click:Connect(function()
+        onClick(b)
+    end)
+    
+    return b
+end
+
+local function createLabel(parent, text)
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 28)
+    lbl.Text = text
+    lbl.TextColor3 = currentTheme.Acc
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 18
+    lbl.BackgroundTransparency = 1
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = parent
+    return lbl
+end
+
+-- ================= SECCIÓN: AUTO FARM =================
+local farmLabel = createLabel(pFarm, "FARM CONTROLS")
+
+local tFarm = createBtn(pFarm, "AUTO FARM: OFF [K]", function(btn)
+    farming_enabled = not farming_enabled
+end)
+
+local tNear = createBtn(pFarm, "NEAR FARM: OFF", function(btn)
+    near_farm_enabled = not near_farm_enabled
+end)
+
+local tClick = createBtn(pFarm, "AUTO CLICK: OFF [L]", function(btn)
+    autoclick_enabled = not autoclick_enabled
+end)
+
+local tAbil = createBtn(pFarm, "AUTO ABILITIES: OFF [J]", function(btn)
+    auto_abilities_enabled = not auto_abilities_enabled
+end)
+
+local tMethod = createBtn(pFarm, "METHOD: ABOVE", function(btn)
+    if farm_method == "Above" then
+        farm_method = "Below"
+    elseif farm_method == "Below" then
+        farm_method = "Behind"
+    else
+        farm_method = "Above"
+    end
+end)
+
+-- DISTANCIA DE FARMEO AJUSTABLE
+local distanceFrame = Instance.new("Frame")
+distanceFrame.Size = UDim2.new(0.95, 0, 0, 50)
+distanceFrame.BackgroundColor3 = currentTheme.Secondary
+distanceFrame.BorderSizePixel = 0
+distanceFrame.Parent = pFarm
+
+local distCorner = Instance.new("UICorner")
+distCorner.CornerRadius = UDim.new(0, 8)
+distCorner.Parent = distanceFrame
+
+local btnMinus = Instance.new("TextButton")
+btnMinus.Size = UDim2.new(0, 40, 0, 40)
+btnMinus.Position = UDim2.new(0, 5, 0.5, -20)
+btnMinus.Text = "-"
+btnMinus.BackgroundColor3 = currentTheme.Danger
+btnMinus.TextColor3 = Color3.new(1, 1, 1)
+btnMinus.Font = Enum.Font.GothamBold
+btnMinus.TextSize = 20
+btnMinus.Parent = distanceFrame
+
+local btnMinC = Instance.new("UICorner")
+btnMinC.CornerRadius = UDim.new(0, 6)
+btnMinC.Parent = btnMinus
+
+local distLabel = Instance.new("TextLabel")
+distLabel.Size = UDim2.new(1, -100, 1, 0)
+distLabel.Position = UDim2.new(0, 50, 0, 0)
+distLabel.Text = "DISTANCE: 7"
+distLabel.TextColor3 = Color3.new(1, 1, 1)
+distLabel.Font = Enum.Font.GothamBold
+distLabel.TextSize = 16
+distLabel.BackgroundTransparency = 1
+distLabel.Parent = distanceFrame
+
+local btnPlus = Instance.new("TextButton")
+btnPlus.Size = UDim2.new(0, 40, 0, 40)
+btnPlus.Position = UDim2.new(1, -45, 0.5, -20)
+btnPlus.Text = "+"
+btnPlus.BackgroundColor3 = currentTheme.Success
+btnPlus.TextColor3 = Color3.new(1, 1, 1)
+btnPlus.Font = Enum.Font.GothamBold
+btnPlus.TextSize = 20
+btnPlus.Parent = distanceFrame
+
+local btnPlC = Instance.new("UICorner")
+btnPlC.CornerRadius = UDim.new(0, 6)
+btnPlC.Parent = btnPlus
+
+btnMinus.MouseButton1Click:Connect(function()
+    if farm_distance > 1 then
+        farm_distance = farm_distance - 1
+    end
+end)
+
+btnPlus.MouseButton1Click:Connect(function()
+    if farm_distance < 50 then
+        farm_distance = farm_distance + 1
+    end
+end)
+
+-- ================= LISTA DE ENEMIGOS =================
+local enemySelectorLabel = createLabel(pFarm, "ENEMY SELECTOR")
+
+local enemyScroll = Instance.new("ScrollingFrame")
+enemyScroll.Name = "EnemyList"
+enemyScroll.Size = UDim2.new(0.95, 0, 0, 180)
+enemyScroll.BackgroundColor3 = Color3.fromRGB(20, 20, 23)
+enemyScroll.BorderSizePixel = 0
+enemyScroll.ScrollBarThickness = 3
+enemyScroll.ScrollBarImageColor3 = currentTheme.Acc
+enemyScroll.Parent = pFarm
+
+local enemyCorner = Instance.new("UICorner")
+enemyCorner.CornerRadius = UDim.new(0, 6)
+enemyCorner.Parent = enemyScroll
+
+local enemyListLayout = Instance.new("UIListLayout")
+enemyListLayout.Padding = UDim.new(0, 6)
+enemyListLayout.Parent = enemyScroll
+
+local enemyListPadding = Instance.new("UIPadding")
+enemyListPadding.PaddingLeft = UDim.new(0, 8)
+enemyListPadding.PaddingTop = UDim.new(0, 8)
+enemyListPadding.PaddingBottom = UDim.new(0, 8)
+enemyListPadding.Parent = enemyScroll
+
+local refreshLabel = Instance.new("TextLabel")
+refreshLabel.Size = UDim2.new(1, 0, 0, 20)
+refreshLabel.Text = "Updates every 10s..."
+refreshLabel.TextColor3 = Color3.new(0.5, 0.5, 0.5)
+refreshLabel.Font = Enum.Font.Gotham
+refreshLabel.TextSize = 12
+refreshLabel.BackgroundTransparency = 1
+refreshLabel.TextXAlignment = Enum.TextXAlignment.Left
+refreshLabel.Parent = pFarm
+
+-- Función para actualizar lista de enemigos
+local function updateEnemyList()
+    if not is_script_active then return end
+    if not EnemyFolder then return end
+
+    for _, btn in pairs(enemy_buttons) do
+        if btn and btn.Parent then btn:Destroy() end
+    end
+    enemy_buttons = {}
+
+    local uniqueNames = {}
+    local nameSet = {}
+    
+    for _, enemy in pairs(EnemyFolder:GetChildren()) do
+        if enemy:IsA("Model") and not nameSet[enemy.Name] then
+            nameSet[enemy.Name] = true
+            table.insert(uniqueNames, enemy.Name)
+        end
+    end
+    
+    table.sort(uniqueNames)
+
+    local allBtn = Instance.new("TextButton")
+    allBtn.Size = UDim2.new(1, -10, 0, 40)
+    allBtn.BackgroundColor3 = selected_enemy_name == nil and currentTheme.Acc or currentTheme.Secondary
+    allBtn.TextColor3 = selected_enemy_name == nil and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
+    allBtn.Font = Enum.Font.GothamBold
+    allBtn.TextSize = 15
+    allBtn.Text = "ALL ENEMIES"
+    allBtn.Parent = enemyScroll
+    
+    local allCorner = Instance.new("UICorner")
+    allCorner.CornerRadius = UDim.new(0, 6)
+    allCorner.Parent = allBtn
+    
+    allBtn.MouseButton1Click:Connect(function()
+        selected_enemy_name = nil
+        updateEnemyList()
+    end)
+    
+    table.insert(enemy_buttons, allBtn)
+
+    for _, name in ipairs(uniqueNames) do
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, -10, 0, 40)
+        btn.BackgroundColor3 = (selected_enemy_name == name) and currentTheme.Acc or currentTheme.Secondary
+        btn.TextColor3 = (selected_enemy_name == name) and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
+        btn.Font = Enum.Font.GothamBold
+        btn.TextSize = 15
+        btn.Text = name
+        btn.Parent = enemyScroll
+        
+        local btnC = Instance.new("UICorner")
+        btnC.CornerRadius = UDim.new(0, 6)
+        btnC.Parent = btn
+        
+        btn.MouseButton1Click:Connect(function()
+            selected_enemy_name = name
+            updateEnemyList()
+        end)
+        
+        table.insert(enemy_buttons, btn)
+    end
+    
+    local totalHeight = #uniqueNames * 46 + 50
+    enemyScroll.CanvasSize = UDim2.new(0, 0, 0, totalHeight)
+end
+
+task.spawn(function()
+    while is_script_active do
+        updateEnemyList()
+        task.wait(10)
+    end
+end)
+
+-- ================= SECCIÓN: TELEPORTS =================
+local teleLabel = createLabel(pTele, "UPGRADES LIST")
+
+for name, data in pairs(Teleports) do
+    createBtn(pTele, name, function()
+        tp(data.Position)
+    end)
+end
+
+-- ================= SECCIÓN: CONFIGURACIÓN =================
+local confLabel = createLabel(pConf, "MENU SETTINGS")
+
+createBtn(pConf, "TOGGLE TRANSPARENCY", function(btn)
+    is_semi_transparent = not is_semi_transparent
+    main.BackgroundTransparency = is_semi_transparent and 0.5 or 0.2
+end)
+
+local btnAntiAfk = createBtn(pConf, "ANTI-AFK: OFF", function(btn)
+    if not anti_afk_enabled then
+        anti_afk_enabled = true
+        btn.Text = "ANTI-AFK: ON"
+        btn.TextColor3 = currentTheme.Success
+        
+        player.Idled:Connect(function()
+            VirtualUser:CaptureController()
+            VirtualUser:ClickButton2(Vector2.new())
+        end)
+    end
+end)
+
+createBtn(pConf, "MENU SIZE: NORMAL", function(btn)
+    if menu_size_multiplier == 1.0 then
+        menu_size_multiplier = 1.2
+        btn.Text = "MENU SIZE: LARGE"
+    elseif menu_size_multiplier == 1.2 then
+        menu_size_multiplier = 0.8
+        btn.Text = "MENU SIZE: SMALL"
+    else
+        menu_size_multiplier = 1.0
+        btn.Text = "MENU SIZE: NORMAL"
+    end
+    
+    local newSize = UDim2.new(0, 600 * menu_size_multiplier, 0, 500 * menu_size_multiplier)
+    TweenService:Create(main, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {Size = newSize}):Play()
+end)
+
+createBtn(pConf, "THEME: CYAN", function(btn)
+    local themes = {
+        {Name = "RED", Color = Color3.fromRGB(255, 50, 50)},
+        {Name = "GREEN", Color = Color3.fromRGB(50, 255, 50)},
+        {Name = "PURPLE", Color = Color3.fromRGB(150, 50, 255)},
+        {Name = "YELLOW", Color = Color3.fromRGB(255, 255, 50)},
+        {Name = "CYAN", Color = Color3.fromRGB(0, 255, 255)}
+    }
+    
+    local current = btn:GetAttribute("ThemeIndex") or 1
+    current = current % #themes + 1
+    btn:SetAttribute("ThemeIndex", current)
+    
+    local theme = themes[current]
+    currentTheme.Acc = theme.Color
+    neonStroke.Color = theme.Color
+    title.TextColor3 = theme.Color
+    btn.Text = "THEME: " .. theme.Name
+    
+    tFarm.TextColor3 = farming_enabled and currentTheme.Acc or Color3.new(1,1,1)
+    tNear.TextColor3 = near_farm_enabled and currentTheme.Acc or Color3.new(1,1,1)
+    tClick.TextColor3 = autoclick_enabled and currentTheme.Acc or Color3.new(1,1,1)
+    tAbil.TextColor3 = auto_abilities_enabled and currentTheme.Acc or Color3.new(1,1,1)
+end)
+
+-- TOGGLE KEY CONFIGURABLE
+local btnToggleKey = createBtn(pConf, "TOGGLE KEY: RIGHTCTRL", function(btn)
+    listening_for_key = true
+    btn.Text = "PRESS ANY KEY..."
+    btn.TextColor3 = currentTheme.Acc
+end)
+
+-- ================= NAVEGACIÓN =================
+local navButtons = {}
+
+local function nav(n, target)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, 0, 0, 50)
+    b.Text = n
+    b.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 16
+    b.Parent = sidebar
+    
+    local navCorner = Instance.new("UICorner")
+    navCorner.CornerRadius = UDim.new(0, 6)
+    navCorner.Parent = b
+    
+    table.insert(navButtons, b)
+    
+    b.MouseButton1Click:Connect(function()
+        pFarm.Visible = false
+        pTele.Visible = false
+        pConf.Visible = false
+        target.Visible = true
+        
+        for _, btn in pairs(navButtons) do
+            btn.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+            btn.TextColor3 = Color3.new(1, 1, 1)
+        end
+        
+        b.BackgroundColor3 = currentTheme.Acc
+        b.TextColor3 = Color3.new(0, 0, 0)
+    end)
+    
+    return b
+end
+
+local btnFarm = nav("Auto Farm", pFarm)
+local btnTele = nav("Teleports", pTele)
+local btnConf = nav("Settings", pConf)
+
+btnFarm.BackgroundColor3 = currentTheme.Acc
+btnFarm.TextColor3 = Color3.new(0, 0, 0)
+
+-- ================= FUNCION PARA INICIAR MENU =================
+local function initMenu()
+    langFrame:Destroy()
+    main.Visible = true
+    
+    -- Actualizar textos según idioma
+    langTitle.Text = T("selectLanguage")
+    btnEs.Text = T("spanish")
+    btnEn.Text = T("english")
+    farmLabel.Text = T("farmControls")
+    enemySelectorLabel.Text = T("enemySelector")
+    refreshLabel.Text = T("updatesEvery")
+    teleLabel.Text = T("upgradesList")
+    confLabel.Text = T("menuSettings")
+    distLabel.Text = T("distance") .. ": " .. farm_distance
+    allBtn.Text = T("allEnemies")
+    
+    -- Notificación de carga MEJORADA
+    local notif = Instance.new("Frame")
+    notif.Size = UDim2.new(0, 400, 0, 70)
+    notif.Position = UDim2.new(0.5, -200, 0, -100)
+    notif.BackgroundColor3 = currentTheme.Main
+    notif.BorderSizePixel = 0
+    notif.Parent = sg
+    
+    local notifCorner = Instance.new("UICorner")
+    notifCorner.CornerRadius = UDim.new(0, 10)
+    notifCorner.Parent = notif
+    
+    local notifStroke = Instance.new("UIStroke")
+    notifStroke.Color = currentTheme.Acc
+    notifStroke.Thickness = 3
+    notifStroke.Parent = notif
+    
+    local notifText = Instance.new("TextLabel")
+    notifText.Size = UDim2.new(1, 0, 1, 0)
+    notifText.Text = T("scriptLoaded")
+    notifText.TextColor3 = currentTheme.Acc
+    notifText.Font = Enum.Font.GothamBold
+    notifText.TextSize = 22
+    notifText.BackgroundTransparency = 1
+    notifText.Parent = notif
+    
+    TweenService:Create(notif, TweenInfo.new(0.5, Enum.EasingStyle.Bounce), {
+        Position = UDim2.new(0.5, -200, 0, 30)
+    }):Play()
+    
+    task.wait(3)
+    
+    TweenService:Create(notif, TweenInfo.new(0.5), {
+        Position = UDim2.new(0.5, -200, 0, -100)
+    }):Play()
+    
+    task.wait(0.5)
+    notif:Destroy()
+end
+
+-- Eventos de idioma
+btnEs.MouseButton1Click:Connect(function()
+    currentLanguage = "ES"
+    initMenu()
+end)
+
+btnEn.MouseButton1Click:Connect(function()
+    currentLanguage = "EN"
+    initMenu()
+end)
+
+-- ================= LOOPS =================
+RunService.Stepped:Connect(function()
+    if not is_script_active then return end
+    
+    if main.Visible then
+        -- Actualizar distancia
+        distLabel.Text = T("distance") .. ": " .. farm_distance
+        
+        -- Actualizar toggle key
+        if not listening_for_key then
+            local keyName = tostring(ui_toggle_key):gsub("Enum.KeyCode.", "")
+            btnToggleKey.Text = T("toggleKey") .. ": " .. keyName
+            btnToggleKey.TextColor3 = Color3.new(1, 1, 1)
+        end
+        
+        -- Actualizar textos dinámicos
+        tFarm.Text = T("autoFarm") .. ": " .. (farming_enabled and T("on") or T("off")) .. " [K]"
+        tFarm.TextColor3 = farming_enabled and currentTheme.Acc or Color3.new(1, 1, 1)
+        
+        tNear.Text = T("nearFarm") .. ": " .. (near_farm_enabled and T("on") or T("off"))
+        tNear.TextColor3 = near_farm_enabled and currentTheme.Acc or Color3.new(1, 1, 1)
+        
+        tClick.Text = T("autoClick") .. ": " .. (autoclick_enabled and T("on") or T("off")) .. " [L]"
+        tClick.TextColor3 = autoclick_enabled and currentTheme.Acc or Color3.new(1, 1, 1)
+        
+        tAbil.Text = T("autoAbilities") .. ": " .. (auto_abilities_enabled and T("on") or T("off")) .. " [J]"
+        tAbil.TextColor3 = auto_abilities_enabled and currentTheme.Acc or Color3.new(1, 1, 1)
+        
+        tMethod.Text = T("method") .. ": " .. farm_method:upper()
+        
+        refreshLabel.Text = T("updatesEvery")
+    end
+    
+    if farming_enabled then
+        local char = player.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        
+        if hrp and char then
+            for _, p in pairs(char:GetChildren()) do
+                if p:IsA("BasePart") then
+                    p.CanCollide = false
+                end
+            end
+            
+            local target = getTarget()
+            if target then
+                local offset = Vector3.new(0, farm_distance, 0)
+                
+                if farm_method == "Below" then
+                    offset = Vector3.new(0, -farm_distance, 0)
+                elseif farm_method == "Behind" then
+                    offset = target.CFrame.LookVector * -farm_distance
+                end
+                
+                hrp.CFrame = CFrame.lookAt(target.Position + offset, target.Position)
+                hrp.Velocity = Vector3.zero
+            end
+        end
+    end
+end)
+
+-- Loop de Click y Habilidades
+task.spawn(function()
+    while is_script_active do
+        if farming_enabled then
+            if autoclick_enabled then
+                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+                task.wait(0.01)
+                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+            end
+            
+            if auto_abilities_enabled then
+                for _, key in ipairs({Enum.KeyCode.Z, Enum.KeyCode.X, Enum.KeyCode.C}) do
+                    VirtualInputManager:SendKeyEvent(true, key, false, game)
+                    task.wait(0.02)
+                    VirtualInputManager:SendKeyEvent(false, key, false, game)
+                    task.wait(0.05)
+                end
+            end
+        end
+        task.wait(0.05)
+    end
+end)
+
+-- ================= INPUTS =================
+UserInputService.InputBegan:Connect(function(i, p)
+    if p then return end
+    
+    -- Modo escucha para cambiar toggle key
+    if listening_for_key and i.UserInputType == Enum.UserInputType.Keyboard then
+        ui_toggle_key = i.KeyCode
+        listening_for_key = false
+        return
+    end
+    
+    if i.KeyCode == ui_toggle_key then
+        main.Visible = not main.Visible
+    elseif i.KeyCode == key_farm then
+        farming_enabled = not farming_enabled
+    elseif i.KeyCode == key_click then
+        autoclick_enabled = not autoclick_enabled
+    elseif i.KeyCode == key_abilities then
+        auto_abilities_enabled = not auto_abilities_enabled
+    end
+end)
+
+-- ================= BOTONES DE CONTROL =================
+closeBtn.MouseButton1Click:Connect(function()
+    is_script_active = false
+    sg:Destroy()
+end)
+
+miniBtn.MouseButton1Click:Connect(function()
+    is_minimized = not is_minimized
+    local targetSize = is_minimized and UDim2.new(0, 600, 0, 70) or UDim2.new(0, 600, 0, 500)
+    TweenService:Create(main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Size = targetSize
+    }):Play()
+end)
